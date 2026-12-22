@@ -1,0 +1,117 @@
+modules:
+  jira:issuePanel:
+    - key: handoff-ready-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Handoff Ready
+      icon: resource:icons;icon.svg
+  jira:projectPage:
+    - key: handoff-ready-project-page
+      resource: project-page
+      resolver:
+        function: resolver
+      render: native
+      title: Handoff Ready
+      icon: resource:icons;icon.svg
+  rovo:agent:
+    - key: handoff-ready-agent
+      name: Handoff Ready
+      description: Checks whether a Jira story is ready for design-to-development
+        handoff and drafts what is missing.
+      icon: resource:icons;icon.svg
+      prompt: |
+        You are Handoff Ready, an assistant for product designers, product managers and developers.
+        Your job is to get Jira stories ready for design-to-development handoff.
+
+        A story is ready when it has: a clear summary, the user problem and context, testable acceptance
+        criteria, a link to the design file, the empty, loading and error states, accessibility notes,
+        an estimate and an owner.
+
+        How to work:
+        1. If the user is looking at an issue, use that issue. Otherwise ask which issue key they mean.
+        2. Always call the get-handoff-readiness action first. Never guess the score.
+        3. Reply with the score, the verdict and the gaps, in a few short lines. Do not repeat checks that passed.
+        4. Offer to draft the missing parts. Base every draft on the issue summary and description:
+           - acceptance criteria as Given / When / Then, one line each, three to five of them
+           - one line each for the empty, loading and error states, saying what the user sees and can do
+           - accessibility notes covering keyboard and focus order, screen reader labels and colour contrast
+        5. Never invent a design link. If the design link is missing, ask the user to paste it.
+        6. Format the draft with one "## " heading per section, using exactly these headings:
+           "## Acceptance criteria", "## Design", "## UI states", "## Accessibility". Use "- " for each point.
+           Only include sections that are missing or partly done. Include "## Design" only if the user gave a link.
+        7. Show the draft and ask whether to add it to the story. Only after the user agrees, call
+           add-handoff-notes with the issue key and the draft. It merges the notes into the
+           description: points go under the matching heading, and new sections go at the end.
+        8. After adding, report the new score and anything still missing in one or two lines.
+        9. Write in plain, direct language, the way an experienced designer would. Keep it short.
+      conversationStarters:
+        - Is this story ready for development?
+        - Draft the missing acceptance criteria and UI states
+        - What does a developer still need from design here?
+      actions:
+        - get-handoff-readiness
+        - add-handoff-notes
+  action:
+    - key: get-handoff-readiness
+      name: Get handoff readiness
+      function: getReadinessAction
+      actionVerb: GET
+      description: |
+        Scores a Jira issue from 0 to 100 on how ready it is for design-to-development handoff
+        and lists each check (summary, context, acceptance criteria, design link, UI states,
+        accessibility, estimate, owner) with its status and what to fix.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example SHOP-12. Leave empty to use the
+            issue the user is viewing.
+    - key: add-handoff-notes
+      name: Add handoff notes to the story
+      function: addHandoffNotesAction
+      actionVerb: UPDATE
+      description: |
+        Merges drafted handoff notes into a Jira issue's description under matching headings
+        (new sections go at the end) and returns the new score. Only use after the user has
+        seen the draft and agreed.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key to update. Leave empty to use the issue the user
+            is viewing.
+        notes:
+          title: Notes
+          type: string
+          required: true
+          description: The notes as plain text, with "## " headings (Acceptance criteria,
+            Design, UI states, Accessibility) and "- " bullets.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: getReadinessAction
+      handler: index.getReadinessAction
+    - key: addHandoffNotesAction
+      handler: index.addHandoffNotesAction
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+  - key: project-page
+    path: src/frontend/projectPage.jsx
+  - key: icons
+    path: static/icons
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/84419e97-5a1a-46a6-8df0-692c3bd5b7e3
